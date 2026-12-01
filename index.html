@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wilderness Tools — Munter Time Calculator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <header class="hero">
+      <div class="logo" aria-hidden="true">&#9968;</div>
+      <div>
+        <h1>Munter Time Calculator</h1>
+        <p>Estimate travel time for backcountry ski &amp; hike tours, leg by leg.</p>
+      </div>
+    </header>
+
+    <!-- Top controls -->
+    <section class="card">
+      <h2>Settings</h2>
+      <div class="controls">
+        <div class="field">
+          <label>Units</label>
+          <div class="seg" role="group" aria-label="Units">
+            <button type="button" id="unit-metric" aria-pressed="true">Metric</button>
+            <button type="button" id="unit-imperial" aria-pressed="false">Imperial</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="rest-min">Breaks &amp; transitions (min)</label>
+          <input type="number" id="rest-min" min="0" step="5" value="0" inputmode="numeric" />
+        </div>
+        <div class="field">
+          <label>Start time</label>
+          <input type="time" id="start-time" value="07:30" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Legs -->
+    <section class="card">
+      <h2>Tour legs</h2>
+      <div id="legs"></div>
+      <div class="add-row">
+        <button class="btn primary" id="add-up" type="button">+ Uphill leg</button>
+        <button class="btn" id="add-down" type="button">+ Downhill leg</button>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section class="card">
+      <h2>Results</h2>
+      <div class="results">
+        <div class="rrow"><span class="k">Total distance</span><span class="v" id="r-distance">0</span></div>
+        <div class="rrow"><span class="k">Total elevation</span><span class="v" id="r-elev">0</span></div>
+        <div class="rrow"><span class="k">Travel time</span><span class="v" id="r-travel">0 min</span></div>
+        <div class="rrow"><span class="k">Breaks &amp; transitions</span><span class="v" id="r-rest">0 min</span></div>
+        <div class="total">
+          <span class="k">Total tour time</span>
+          <span class="v" id="r-total">0 min</span>
+        </div>
+        <div class="rrow" id="r-finish-row">
+          <span class="k">Estimated finish</span>
+          <span class="v" id="r-finish">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Info -->
+    <section class="card info">
+      <h2>About the Munter Method</h2>
+      <p>
+        Developed by Swiss guide Werner Munter, the method turns a route into
+        <strong>units</strong> — 1 unit per km of travel and 1 unit per 100&nbsp;m of elevation
+        change (gain <em>or</em> loss). Each leg's units are divided by a
+        <strong>rate</strong> (units per hour) that depends on how you travel and whether you are
+        climbing or descending.
+      </p>
+      <div class="formula">
+        time [h] = ( distance [km] + elevation [m] / 100 ) / rate
+      </div>
+      <table class="rates">
+        <thead>
+          <tr><th>Travel</th><th>Climbing (up)</th><th>Descending (down)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Hiking</td><td>4</td><td>6</td></tr>
+          <tr><td>Skiing</td><td>4</td><td>10</td></tr>
+          <tr><td>Bushwacking</td><td>2</td><td>2</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:14px">
+        Rates are adjustable per leg. Add time for food, layers, and skinning/skiing transitions —
+        they add up fast.
+      </p>
+    </section>
+
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
