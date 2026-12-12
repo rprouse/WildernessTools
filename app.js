@@ -181,19 +181,179 @@ function recalc() {
   }
 }
 
+// --- tabs ---------------------------------------------------------------
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.setAttribute("aria-selected", String(btn.dataset.tab === name));
+  });
+  $("panel-time").hidden = name !== "time";
+  $("panel-temp").hidden = name !== "temp";
+}
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => showTab(btn.dataset.tab));
+});
+
+// --- temperature calculator ----------------------------------------------
+// Standard environmental lapse rate: 6.5 °C per 1000 m.
+const LAPSE_C_PER_KM = 6.5;
+const TEMP_RANGE = { below: -1000, above: 2000, step: 100 };
+
+const cToF = (c) => c * 9 / 5 + 32;
+const fToC = (f) => (f - 32) * 5 / 9;
+
+function tempInputs() {
+  const t = parseFloat($("t-temp").value);
+  const e = parseFloat($("t-elev").value);
+  if (!isFinite(t) || !isFinite(e)) return null;
+  // normalize to °C and meters
+  return {
+    tempC: unit === "imperial" ? fToC(t) : t,
+    elevM: unit === "imperial" ? e * M_PER_FOOT : e
+  };
+}
+
+function fmtTemp(c) {
+  const v = unit === "imperial" ? cToF(c) : c;
+  return `${fmtNum(v, 1)}${unit === "imperial" ? " °F" : " °C"}`;
+}
+function fmtElev(m) {
+  const v = unit === "imperial" ? m / M_PER_FOOT : m;
+  return `${fmtNum(v, 0)} ${elevUnit()}`;
+}
+function fmtDelta(d) {
+  if (d === 0) return "reference";
+  const sign = d > 0 ? "+" : "−";
+  return `${sign} ${fmtElev(Math.abs(d))}`;
+}
+
+function renderTempTable(points) {
+  const tbody = $("t-rows");
+  tbody.innerHTML = "";
+  points.forEach((p) => {
+    const tr = document.createElement("tr");
+    if (p.d === 0) tr.className = "ref";
+    tr.innerHTML =
+      `<td>${fmtDelta(p.d)}</td><td>${fmtElev(p.elevM)}</td><td>${fmtTemp(p.tempC)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderTempGraph(points) {
+  const svg = $("t-graph");
+  const W = 860, H = 340;
+  const pad = { left: 58, right: 18, top: 18, bottom: 46 };
+  const ys = points.map((p) => p.tempC);
+  const yMin = Math.min(...ys), yMax = Math.max(...ys);
+  const yPad = Math.max((yMax - yMin) * 0.1, 1);
+  const yLo = yMin - yPad, yHi = yMax + yPad;
+  const xLo = TEMP_RANGE.below, xHi = TEMP_RANGE.above;
+  let out = "";
+
+  const px = (d) => pad.left + ((d - xLo) / (xHi - xLo)) * (W - pad.left - pad.right);
+  const py = (t) => pad.top + ((yHi - t) / (yHi - yLo)) * (H - pad.top - pad.bottom);
+
+  // defs: area gradient
+  out += `<defs><linearGradient id="t-area" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" style="stop-color:var(--accent);stop-opacity:.35"/>
+    <stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/>
+  </linearGradient></defs>`;
+
+  // horizontal grid + y labels (nice-ish ticks)
+  const yStep = niceStep((yHi - yLo) / 6);
+  for (let t = Math.ceil(yLo / yStep) * yStep; t <= yHi; t += yStep) {
+    const y = py(t);
+    out += `<line class="t-grid" x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}"/>`;
+    out += `<text class="t-label" x="${pad.left - 8}" y="${y + 4}" text-anchor="end">${fmtNum(unit === "imperial" ? cToF(t) : t, 0)}</text>`;
+  }
+
+  // vertical grid + x labels every 500 m (or every 1000 ft in imperial)
+  const xTicks = [];
+  if (unit === "imperial") {
+    const loFt = Math.ceil((xLo / M_PER_FOOT) / 1000) * 1000;
+    const hiFt = Math.floor((xHi / M_PER_FOOT) / 1000) * 1000;
+    for (let ft = loFt; ft <= hiFt; ft += 1000) xTicks.push({ m: ft * M_PER_FOOT, label: fmtNum(ft, 0) });
+  } else {
+    for (let d = xLo; d <= xHi; d += 500) xTicks.push({ m: d, label: d === 0 ? "0" : (d > 0 ? "+" : "−") + fmtNum(Math.abs(d), 0) });
+  }
+  xTicks.forEach(({ m, label }) => {
+    const x = px(m);
+    out += `<line class="t-grid" x1="${x}" y1="${pad.top}" x2="${x}" y2="${H - pad.bottom}"/>`;
+    out += `<text class="t-label" x="${x}" y="${H - pad.bottom + 18}" text-anchor="middle">${label}</text>`;
+  });
+
+  // axis titles
+  out += `<text class="t-axis" x="${(pad.left + W - pad.right) / 2}" y="${H - 8}" text-anchor="middle">Elevation relative to reference (${elevUnit()})</text>`;
+  out += `<text class="t-axis" x="14" y="${(pad.top + H - pad.bottom) / 2}" text-anchor="middle" transform="rotate(-90 14 ${(pad.top + H - pad.bottom) / 2})">Temperature (${unit === "imperial" ? "°F" : "°C"})</text>`;
+
+  // area + line
+  const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${px(p.d).toFixed(1)},${py(p.tempC).toFixed(1)}`).join(" ");
+  const area = `${line} L${px(xHi).toFixed(1)},${py(yLo).toFixed(1)} L${px(xLo).toFixed(1)},${py(yLo).toFixed(1)} Z`;
+  out += `<path class="t-area" d="${area}"/>`;
+  out += `<path class="t-line" d="${line}"/>`;
+
+  // reference point (d = 0)
+  const ref = points.find((p) => p.d === 0);
+  if (ref) {
+    out += `<line class="t-ref-line" x1="${px(0)}" y1="${pad.top}" x2="${px(0)}" y2="${H - pad.bottom}"/>`;
+    out += `<circle class="t-ref-dot" cx="${px(0)}" cy="${py(ref.tempC)}" r="5"/>`;
+    out += `<text class="t-ref-label" x="${px(0)}" y="${py(ref.tempC) - 12}" text-anchor="middle">${fmtTemp(ref.tempC)}</text>`;
+  }
+
+  svg.innerHTML = out;
+}
+
+function niceStep(raw) {
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) {
+    if (raw <= m * pow) return m * pow;
+  }
+  return 10 * pow;
+}
+
+function tempRecalc() {
+  const inputs = tempInputs();
+  if (!inputs) {
+    $("t-rows").innerHTML =
+      `<tr><td colspan="3" style="text-align:center;color:var(--ink-faint)">Enter a temperature and elevation to see results.</td></tr>`;
+    $("t-graph").innerHTML = "";
+    return;
+  }
+  const points = [];
+  for (let d = TEMP_RANGE.below; d <= TEMP_RANGE.above; d += TEMP_RANGE.step) {
+    points.push({
+      d,
+      elevM: inputs.elevM + d,
+      tempC: inputs.tempC - (LAPSE_C_PER_KM / 1000) * d
+    });
+  }
+  renderTempTable(points);
+  renderTempGraph(points);
+}
+
+$("t-temp").addEventListener("input", tempRecalc);
+$("t-elev").addEventListener("input", tempRecalc);
+
 // --- unit toggle --------------------------------------------------------
 function setUnit(u) {
   if (u === unit) return;
   unit = u;
-  $("unit-metric").setAttribute("aria-pressed", String(u === "metric"));
-  $("unit-imperial").setAttribute("aria-pressed", String(u === "imperial"));
+  const metric = u === "metric";
+  [["unit-metric", "unit-imperial"], ["tunit-metric", "tunit-imperial"]].forEach(([mId, iId]) => {
+    $(mId).setAttribute("aria-pressed", String(metric));
+    $(iId).setAttribute("aria-pressed", String(!metric));
+  });
+  $("t-temp-unit").textContent = metric ? "°C" : "°F";
+  $("t-elev-unit").textContent = metric ? "m" : "ft";
   render();   // refresh labels + inputs
   recalc();
+  tempRecalc();
 }
 
 // --- init ---------------------------------------------------------------
 $("unit-metric").addEventListener("click", () => setUnit("metric"));
 $("unit-imperial").addEventListener("click", () => setUnit("imperial"));
+$("tunit-metric").addEventListener("click", () => setUnit("metric"));
+$("tunit-imperial").addEventListener("click", () => setUnit("imperial"));
 $("rest-min").addEventListener("input", recalc);
 $("start-time").addEventListener("input", recalc);
 $("add-up").addEventListener("click", () => addLeg("up"));
@@ -202,3 +362,4 @@ $("add-down").addEventListener("click", () => addLeg("down"));
 // sensible default: one uphill + one downhill leg
 addLeg("up");
 addLeg("down");
+tempRecalc();
