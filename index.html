@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Wilderness Tools — Munter Time Calculator</title>
+  <title>Wilderness Tools</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -12,10 +12,22 @@
     <header class="hero">
       <div class="logo" aria-hidden="true">&#9968;</div>
       <div>
-        <h1>Munter Time Calculator</h1>
-        <p>Estimate travel time for backcountry ski &amp; hike tours, leg by leg.</p>
+        <h1>Wilderness Tools</h1>
+        <p>Backcountry travel time &amp; elevation temperature estimates.</p>
       </div>
     </header>
+
+    <!-- Tabs -->
+    <nav class="tabs" role="tablist" aria-label="Calculators">
+      <button class="tab" id="tab-time" role="tab" aria-selected="true" data-tab="time" type="button">
+        &#9968; Travel time
+      </button>
+      <button class="tab" id="tab-temp" role="tab" aria-selected="false" data-tab="temp" type="button">
+        &#127777; Temperature
+      </button>
+    </nav>
+
+    <div id="panel-time" role="tabpanel" aria-labelledby="tab-time">
 
     <!-- Top controls -->
     <section class="card">
@@ -96,6 +108,69 @@
         they add up fast.
       </p>
     </section>
+
+    </div><!-- /panel-time -->
+
+    <div id="panel-temp" role="tabpanel" aria-labelledby="tab-temp" hidden>
+
+    <!-- Temperature inputs -->
+    <section class="card">
+      <h2>Conditions</h2>
+      <div class="controls">
+        <div class="field">
+          <label>Units</label>
+          <div class="seg" role="group" aria-label="Units">
+            <button type="button" id="tunit-metric" aria-pressed="true">Metric</button>
+            <button type="button" id="tunit-imperial" aria-pressed="false">Imperial</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="t-temp">Temperature (<span id="t-temp-unit">°C</span>)</label>
+          <input type="number" id="t-temp" step="0.5" value="0" inputmode="decimal" />
+        </div>
+        <div class="field">
+          <label for="t-elev">Elevation (<span id="t-elev-unit">m</span>)</label>
+          <input type="number" id="t-elev" min="0" step="50" value="2000" inputmode="decimal" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Temperature profile -->
+    <section class="card">
+      <h2>Temperature by elevation</h2>
+      <div class="graph-wrap">
+        <svg id="t-graph" viewBox="0 0 860 340" role="img" aria-label="Temperature versus elevation chart"></svg>
+      </div>
+      <div class="temp-table-wrap">
+        <table class="temp-table">
+          <thead>
+            <tr><th>&Delta; Elevation</th><th>Elevation</th><th>Temperature</th></tr>
+          </thead>
+          <tbody id="t-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Info -->
+    <section class="card info">
+      <h2>About the lapse rate</h2>
+      <p>
+        Air temperature generally falls as elevation rises. This calculator uses the
+        <strong>standard environmental lapse rate</strong> of
+        <strong>6.5&nbsp;&deg;C per 1000&nbsp;m</strong> (about 3.6&nbsp;&deg;F per
+        1000&nbsp;ft), so temperatures are estimates for a representative day — real
+        conditions vary with humidity, wind, inversions, and sun exposure.
+      </p>
+      <div class="formula">
+        T(elev) = T&#8320; &minus; 6.5 &deg;C/km &times; (&Delta;elev)
+      </div>
+      <p>
+        Results are shown every 100&nbsp;m from 1000&nbsp;m <em>below</em> to 2000&nbsp;m
+        <em>above</em> your reference elevation.
+      </p>
+    </section>
+
+    </div><!-- /panel-temp -->
 
   </div>
   <script src="app.js"></script>
